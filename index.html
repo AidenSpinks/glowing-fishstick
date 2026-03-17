@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Local WebGPU Chatbot</title>
+
+  <!-- Transformers.js runtime -->
+  <script src="https://cdn.jsdelivr.net/npm/@xenova/transformers@3.0.0/dist/transformers.min.js"></script>
+
+  <style>
+    body { font-family: sans-serif; background:#111; color:#eee; padding:20px; }
+    #log { border:1px solid #444; padding:10px; height:60vh; overflow-y:auto; white-space:pre-wrap; }
+    #row { margin-top:10px; display:flex; gap:6px; }
+    #msg { flex:1; padding:6px; background:#222; color:#eee; border:1px solid #444; }
+    button { padding:6px 12px; background:#4f46e5; color:white; border:none; cursor:pointer; }
+  </style>
+</head>
+
+<body>
+  <h2>Local WebGPU Chatbot</h2>
+  <div id="log">[bot] Loading local model…</div>
+
+  <div id="row">
+    <input id="msg" placeholder="Type a message…" />
+    <button id="send" disabled>Send</button>
+  </div>
+
+  <script>
+    const log = document.getElementById("log");
+    const msg = document.getElementById("msg");
+    const send = document.getElementById("send");
+
+    function write(text, who) {
+      const div = document.createElement("div");
+      div.textContent = `[${who}] ` + text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    let pipe;
+
+    async function loadModel() {
+      const { pipeline } = window.transformers;
+
+      pipe = await pipeline(
+        "text-generation",
+        "./models/",   // ← loads your local model folder
+        {
+          device: "webgpu",
+          dtype: "q4"
+        }
+      );
+
+      write("Model ready.", "bot");
+      send.disabled = false;
+    }
+
+    async function chat() {
+      const text = msg.value.trim();
+      if (!text) return;
+
+      write(text, "you");
+      msg.value = "";
+      write("Thinking…", "bot");
+
+      const out = await pipe(text, {
+        max_new_tokens: 120,
+        temperature: 0.7
+      });
+
+      log.lastChild.remove(); // remove "Thinking…"
+      write(out[0].generated_text, "bot");
+    }
+
+    send.onclick = chat;
+    msg.onkeydown = e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        chat();
+      }
+    };
+
+    loadModel();
+  </script>
+</body>
+</html>
